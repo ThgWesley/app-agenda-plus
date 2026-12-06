@@ -582,6 +582,47 @@
         </div>
     </div>
 
+    <script>
+    // Resgate da migração: roda antes de qualquer outro script. Se os
+    // agendamentos ainda estão no formato antigo em 'clients' e 'bookings'
+    // está vazio, move tudo para o formato novo. Existe porque o iPhone
+    // demora para atualizar os arquivos em cache do app instalado, então
+    // a correção vem dentro da própria página, que é buscada nova a cada
+    // abertura, em vez de depender do arquivo em cache.
+    (function () {
+      try {
+        var raw = JSON.parse(localStorage.getItem('clients') || 'null');
+        if (!Array.isArray(raw) || raw.length === 0) return;
+        var isBooking = function (r) { return r && (r.clientName !== undefined || r.date !== undefined); };
+        var bookings = raw.filter(isBooking);
+        var existing = JSON.parse(localStorage.getItem('bookings') || 'null');
+        if (bookings.length === 0 || (Array.isArray(existing) && existing.length > 0)) return;
+        localStorage.setItem('backup_antes_da_migracao_v1', JSON.stringify(raw));
+        localStorage.setItem('bookings', JSON.stringify(bookings));
+        var people = [];
+        var byName = {};
+        var addPerson = function (name, phone, address) {
+          name = (name || '').trim();
+          if (!name) return;
+          var key = name.toLowerCase();
+          if (byName[key]) {
+            var p = byName[key];
+            if (!p.phone && phone) p.phone = phone;
+            if (!p.address && address) p.address = address;
+            return;
+          }
+          var person = { id: Date.now() + people.length, name: name, phone: phone || '', address: address || '' };
+          byName[key] = person;
+          people.push(person);
+        };
+        raw.forEach(function (r) {
+          if (r && r.clientName === undefined && r.date === undefined && r.name !== undefined) addPerson(r.name, r.phone, r.address);
+        });
+        bookings.forEach(function (b) { addPerson(b.clientName, b.phone, ''); });
+        localStorage.setItem('clients', JSON.stringify(people));
+      } catch (e) { /* nunca quebra o carregamento do app */ }
+    })();
+    </script>
     <script src="js/storage.js"></script>
     <script src="js/backup.js"></script>
     <script src="js/google-sync.js"></script>
