@@ -56,9 +56,10 @@ const Storage = {
         // Nada para migrar (já está no formato novo) ou já migrou antes.
         if (bookings.length === 0 || hasBookings) return;
 
-        // Cópia de segurança do formato original antes de mexer em nada.
-        this.set('backup_antes_da_migracao_v1', raw);
-        this.set('bookings', bookings);
+        // Cópia de segurança: melhor esforço. Os agendamentos com fotos quase
+        // lotam o limite do iPhone; se a cópia inteira não couber, a migração
+        // continua mesmo assim (o arquivo de backup já foi salvo).
+        try { this.set('backup_antes_da_migracao_v1', raw); } catch (e) {}
 
         const people = [];
         const byName = {};
@@ -82,7 +83,15 @@ const Storage = {
         // Depois as pessoas dos agendamentos, com o telefone do agendamento.
         bookings.forEach(b => addPerson(b.clientName, b.phone, ''));
 
+        // Grava os clientes (pequenos) antes dos agendamentos, para liberar
+        // espaço. Se a gravação dos agendamentos falhar, desfaz e devolve
+        // os dados originais.
         this.set('clients', people);
+        try {
+            this.set('bookings', bookings);
+        } catch (e) {
+            this.set('clients', raw);
+        }
     },
 
     // Restaura os dados originais a partir da cópia de segurança da migração.

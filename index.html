@@ -246,7 +246,7 @@
                     <h3 style="font-size:15px; font-weight:600; margin-bottom:15px;">💾 Backup dos dados</h3>
                     <p id="backup-info" style="font-size:13px; color:var(--text-sub); margin-bottom:15px;">Carregando...</p>
                     <p style="font-size:12px; color:var(--text-sub); margin-bottom:15px;">Salve uma cópia de todos os clientes e agendamentos para restaurar em outro celular.</p>
-                    <p style="font-size:12px; color:var(--text-sub); margin-bottom:15px;">Versão do app: v10</p>
+                    <p style="font-size:12px; color:var(--text-sub); margin-bottom:15px;">Versão do app: v11</p>
                     <div style="display:flex; flex-direction:column; gap:10px;">
                         <button class="btn-primary ripple" onclick="exportBackup()">⬇️ Exportar backup</button>
                         <label class="btn-primary ripple" style="background:var(--bg); color:var(--primary); border:2px solid var(--primary); box-shadow:none; text-align:center;">⬆️ Importar backup
@@ -598,8 +598,11 @@
         var bookings = raw.filter(isBooking);
         var existing = JSON.parse(localStorage.getItem('bookings') || 'null');
         if (bookings.length === 0 || (Array.isArray(existing) && existing.length > 0)) return;
-        localStorage.setItem('backup_antes_da_migracao_v1', JSON.stringify(raw));
-        localStorage.setItem('bookings', JSON.stringify(bookings));
+        // Copia de segurança: melhor esforço. Os 126 agendamentos (com fotos)
+        // quase lotam o limite de armazenamento do iPhone; guardar uma cópia
+        // inteira deles pode estourar o limite e travar a migração em silêncio.
+        // Se não couber, continua mesmo assim: o arquivo de backup já foi salvo.
+        try { localStorage.setItem('backup_antes_da_migracao_v1', JSON.stringify(raw)); } catch (e) {}
         var people = [];
         var byName = {};
         var addPerson = function (name, phone, address) {
@@ -620,7 +623,15 @@
           if (r && r.clientName === undefined && r.date === undefined && r.name !== undefined) addPerson(r.name, r.phone, r.address);
         });
         bookings.forEach(function (b) { addPerson(b.clientName, b.phone, ''); });
+        // Grava os clientes (pequenos) ANTES dos agendamentos, para liberar
+        // espaço antes de gravar a cópia grande. Se a gravação dos
+        // agendamentos falhar, desfaz e devolve os dados originais.
         localStorage.setItem('clients', JSON.stringify(people));
+        try {
+          localStorage.setItem('bookings', JSON.stringify(bookings));
+        } catch (e) {
+          localStorage.setItem('clients', JSON.stringify(raw));
+        }
       } catch (e) { /* nunca quebra o carregamento do app */ }
     })();
     </script>
