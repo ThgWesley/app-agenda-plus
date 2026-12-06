@@ -6,9 +6,8 @@
     <title>Agenda Plus</title>
     <link rel="manifest" href="manifest.json">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/style.css?v=16">
+    <link rel="stylesheet" href="css/style.css?v=17">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/croppie/2.6.5/croppie.min.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/croppie/2.6.5/croppie.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <meta name="theme-color" content="#6200ea">
@@ -117,7 +116,7 @@
                             <button class="report-action-btn" id="btn-share-report" title="Compartilhar">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
                             </button>
-                            <button class="report-action-btn" id="btn-download-report" title="Baixar PNG">
+                            <button class="report-action-btn" id="btn-download-report" title="Baixar PDF">
                                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                             </button>
                         </div>
@@ -246,7 +245,7 @@
                     <h3 style="font-size:15px; font-weight:600; margin-bottom:15px;">💾 Backup dos dados</h3>
                     <p id="backup-info" style="font-size:13px; color:var(--text-sub); margin-bottom:15px;">Carregando...</p>
                     <p style="font-size:12px; color:var(--text-sub); margin-bottom:15px;">Salve uma cópia de todos os clientes e agendamentos para restaurar em outro celular.</p>
-                    <p style="font-size:12px; color:var(--text-sub); margin-bottom:15px;">Versão do app: v16</p>
+                    <p style="font-size:12px; color:var(--text-sub); margin-bottom:15px;">Versão do app: v17</p>
                     <div style="display:flex; flex-direction:column; gap:10px;">
                         <button class="btn-primary ripple" onclick="exportBackup()">⬇️ Exportar backup</button>
                         <label class="btn-primary ripple" style="background:var(--bg); color:var(--primary); border:2px solid var(--primary); box-shadow:none; text-align:center;">⬆️ Importar backup
@@ -635,19 +634,17 @@
       } catch (e) { /* nunca quebra o carregamento do app */ }
     })();
     </script>
-    <script src="js/storage.js?v=16"></script>
-    <script src="js/backup.js?v=16"></script>
-    <script src="js/google-sync.js?v=16"></script>
-    <script src="js/app.js?v=16"></script>
-    <script src="js/finance.js?v=16"></script>
-    <script src="js/calendar.js?v=16"></script>
-    <script src="js/report.js?v=16"></script>
-    <script src="js/ui.js?v=16"></script>
+    <script src="js/storage.js?v=17"></script>
+    <script src="js/backup.js?v=17"></script>
+    <script src="js/google-sync.js?v=17"></script>
+    <script src="js/app.js?v=17"></script>
+    <script src="js/finance.js?v=17"></script>
+    <script src="js/calendar.js?v=17"></script>
+    <script src="js/vendor/jspdf.umd.min.js?v=17"></script>
+    <script src="js/vendor/jspdf-autotable.min.js?v=17"></script>
+    <script src="js/report.js?v=17"></script>
+    <script src="js/ui.js?v=17"></script>
 
-    <!-- Canvas do relatório fora da viewport -->
-    <div id="report-canvas" style="position:fixed; left:-9999px; top:0; width:420px; background:#f5f5f5; z-index:-1;">
-        <div id="report-content"></div>
-    </div>
 
     <script>
         // Ajusta o main para ocupar exatamente o espaço entre header e nav

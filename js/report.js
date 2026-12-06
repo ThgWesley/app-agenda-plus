@@ -165,8 +165,8 @@ function renderReport() {
     }).join('');
 }
 
-// --- GERAR HTML DO RELATÓRIO PARA EXPORTAÇÃO ---
-function buildReportHTML() {
+// --- DADOS DO RELATÓRIO (mês atual) ---
+function getReportData() {
     const now = new Date();
     const curY = now.getFullYear();
     const curM = String(now.getMonth() + 1).padStart(2, '0');
@@ -174,10 +174,12 @@ function buildReportHTML() {
     const clients = allClients.filter(c => c.date && c.date.startsWith(`${curY}-${curM}`));
     const profile  = Storage.get('profile') || { name: 'Agenda Plus', color: '#6200ea' };
     const settings = Storage.get('settings') || { splitPercentage: 50 };
-    const color      = profile.color || '#6200ea';
     const mePercent  = parseFloat(settings.splitPercentage) || 50;
     const storePercent = 100 - mePercent;
-    const today = new Date().toLocaleDateString('pt-BR');
+    const monthNames = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+    const saidasKey = `saidas_${curY}_${curM}`;
+    const saidas = Storage.get(saidasKey) || [];
+    const totalSaidas = saidas.reduce((s, i) => s + (parseFloat(i.valor) || 0), 0);
 
     let totalPago = 0, totalPendente = 0, total50resto = 0;
     clients.forEach(c => {
@@ -190,142 +192,199 @@ function buildReportHTML() {
     const totalGeral = totalPago + totalAReceber;
     const meuLucro = totalPago * (mePercent / 100);
     const caixaLoja = totalPago * (storePercent / 100);
-    const fmt = v => `R$ ${v.toFixed(2).replace('.', ',')}`;
+    const lojaLiquido = Math.max(0, caixaLoja - totalSaidas);
 
     const statusLabel = { pago: 'Pago Total', '50': '50% Pago', pendente: 'Pendente' };
-    const statusColor = { pago: '#2ed573', '50': '#ffa502', pendente: '#ff4757' };
     const order = { pago: 0, '50': 1, pendente: 2 };
-    const sorted = [...clients].sort((a,b) => {
+    const sorted = [...clients].sort((a, b) => {
         if(order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
         return new Date(a.date) - new Date(b.date);
     });
 
-    const rows = sorted.map(c => {
+    return {
+        monthLabel: `${monthNames[now.getMonth()]} ${curY}`,
+        fileSuffix: `${curY}-${curM}`,
+        generatedOn: new Date().toLocaleDateString('pt-BR'),
+        profile, mePercent, storePercent,
+        totalPago, totalAReceber, totalGeral, meuLucro, caixaLoja,
+        saidas, totalSaidas, lojaLiquido,
+        clients: sorted, statusLabel,
+    };
+}
+
+// --- GERAR PDF DO RELATÓRIO ---
+// Monta o PDF a partir dos dados (não de uma foto da tela), então a tabela
+// nunca corta: o autoTable quebra a tabela em várias páginas sozinho.
+function buildReportPDF() {
+    const { jsPDF } = window.jspdf;
+    const d = getReportData();
+    const fmt = v => `R$ ${v.toFixed(2).replace('.', ',')}`;
+    const hex = (d.profile.color || '#6200ea').replace('#', '');
+    const brand = [parseInt(hex.substr(0, 2), 16), parseInt(hex.substr(2, 2), 16), parseInt(hex.substr(4, 2), 16)];
+    const totalPagesExp = '{total_pages_count_string}';
+
+    const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const margin = 14;
+    const contentW = pageW - margin * 2;
+    let y = 0;
+
+    // Cabeçalho
+    doc.setFillColor(...brand);
+    doc.rect(0, 0, pageW, 30, 'F');
+    doc.setTextColor(255, 255, 255);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(17);
+    doc.text(d.profile.name || 'Agenda Plus', margin, 12);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(11);
+    doc.text(`Relatório de Agendamentos - ${d.monthLabel}`, margin, 20);
+    doc.setFontSize(9);
+    doc.text(`Gerado em ${d.generatedOn}`, pageW - margin, 12, { align: 'right' });
+    doc.text(`${d.clients.length} agendamento(s)`, pageW - margin, 20, { align: 'right' });
+
+    y = 38;
+
+    // Cartões de resumo
+    const cardW = (contentW - 8) / 3;
+    const cards = [
+        { label: 'RECEBIDO', value: fmt(d.totalPago), color: [46, 213, 115] },
+        { label: 'A RECEBER', value: fmt(d.totalAReceber), color: [255, 71, 87] },
+        { label: 'TOTAL', value: fmt(d.totalGeral), color: brand },
+    ];
+    cards.forEach((c, i) => {
+        const x = margin + i * (cardW + 4);
+        doc.setFillColor(245, 245, 245);
+        doc.roundedRect(x, y, cardW, 18, 2, 2, 'F');
+        doc.setTextColor(...c.color);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text(c.label, x + cardW / 2, y + 6, { align: 'center' });
+        doc.setFontSize(13);
+        doc.text(c.value, x + cardW / 2, y + 13.5, { align: 'center' });
+    });
+    y += 24;
+
+    // Divisão de lucros
+    doc.setTextColor(40, 40, 40);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('Divisão de Lucros (sobre pagos)', margin, y);
+    y += 5;
+    const splitW = (contentW - 4) / 2;
+    const splits = [
+        { label: `VOCÊ (${d.mePercent}%)`, value: fmt(d.meuLucro), fill: [237, 231, 253], text: brand },
+        { label: `LOJA (${d.storePercent}%)`, value: fmt(d.caixaLoja), fill: [240, 240, 240], text: [90, 90, 90] },
+    ];
+    splits.forEach((s, i) => {
+        const x = margin + i * (splitW + 4);
+        doc.setFillColor(...s.fill);
+        doc.roundedRect(x, y, splitW, 15, 2, 2, 'F');
+        doc.setTextColor(...s.text);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(8);
+        doc.text(s.label, x + splitW / 2, y + 5.5, { align: 'center' });
+        doc.setFontSize(12);
+        doc.text(s.value, x + splitW / 2, y + 11.5, { align: 'center' });
+    });
+    y += 21;
+
+    // Saídas (só quando houver)
+    if (d.saidas.length > 0) {
+        doc.setTextColor(40, 40, 40);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(11);
+        doc.text('Saídas da Empresa', margin, y);
+        y += 5;
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(10);
+        doc.setTextColor(90, 90, 90);
+        doc.text(`Total de saídas: ${fmt(d.totalSaidas)}`, margin, y);
+        doc.text(`Loja líquido: ${fmt(d.lojaLiquido)}`, pageW - margin, y, { align: 'right' });
+        y += 8;
+    }
+
+    // Tabela de agendamentos
+    doc.setTextColor(40, 40, 40);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.text('Agendamentos', margin, y);
+    const head = [['Data', 'Cliente', 'Tema', 'Categoria', 'Valor', 'Status', 'Pgto']];
+    const body = d.clients.map(c => {
         const val = parseFloat(c.value) || 0;
         const valorExibido = c.status === '50' ? val / 2 : val;
-        return `<tr style="border-bottom:1px solid #f0f0f0;">
-            <td style="padding:10px 8px;font-size:13px;">${c.date.split('-').reverse().join('/')}</td>
-            <td style="padding:10px 8px;font-size:13px;font-weight:600;">${c.clientName}</td>
-            <td style="padding:10px 8px;font-size:12px;color:#555;">${c.kitName || '—'}</td>
-            <td style="padding:10px 8px;font-size:12px;color:#555;">${c.category || '—'}</td>
-            <td style="padding:10px 8px;font-size:13px;font-weight:600;color:#2ed573;">${fmt(valorExibido)}${c.status==='50'?' <small style="color:#aaa;">(rest.)</small>':''}</td>
-            <td style="padding:10px 8px;">
-                <span style="background:${statusColor[c.status]}22;color:${statusColor[c.status]};padding:3px 10px;border-radius:20px;font-size:11px;font-weight:600;">
-                    ${statusLabel[c.status]}
-                </span>
-            </td>
-            <td style="padding:10px 8px;font-size:12px;color:#555;">${c.method || '—'}</td>
-        </tr>`;
-    }).join('');
+        return [
+            c.date.split('-').reverse().join('/'),
+            c.clientName || '-',
+            c.kitName || '-',
+            c.category || '-',
+            fmt(valorExibido) + (c.status === '50' ? ' (rest.)' : ''),
+            d.statusLabel[c.status] || c.status || '-',
+            c.method || '-',
+        ];
+    });
+    doc.autoTable({
+        startY: y + 3,
+        head, body,
+        margin: { left: margin, right: margin },
+        styles: { font: 'helvetica', fontSize: 8.5, cellPadding: 2 },
+        headStyles: { fillColor: brand, textColor: [255, 255, 255], fontStyle: 'bold' },
+        alternateRowStyles: { fillColor: [248, 248, 248] },
+        columnStyles: {
+            0: { cellWidth: 24 },
+            4: { halign: 'right', textColor: [30, 160, 80], fontStyle: 'bold' },
+            5: { halign: 'center' },
+        },
+        didDrawPage: (data) => {
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(8);
+            doc.setTextColor(150, 150, 150);
+            doc.text('Agenda Plus - Relatório de Agendamentos', margin, pageH - 8);
+            doc.text(`Página ${data.pageNumber} de ${totalPagesExp}`, pageW - margin, pageH - 8, { align: 'right' });
+        },
+    });
+    doc.putTotalPages(totalPagesExp);
 
-    return `<div style="font-family:'Segoe UI',Arial,sans-serif;background:#f5f5f5;padding:0;width:420px;">
-        <div style="background:${color};padding:28px 28px 18px;color:white;">
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;">
-                <div>
-                    <div style="font-size:20px;font-weight:700;">${profile.name}</div>
-                    <div style="font-size:12px;opacity:0.8;margin-top:3px;">Relatório de Agendamentos</div>
-                </div>
-                <div style="text-align:right;font-size:12px;opacity:0.8;">
-                    <div>Gerado em</div><div style="font-weight:600;">${today}</div>
-                </div>
-            </div>
-        </div>
-        <div style="display:flex;gap:10px;padding:18px 28px;background:#f5f5f5;">
-            <div style="flex:1;background:white;border-radius:10px;padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-                <div style="font-size:10px;color:#2ed573;font-weight:600;margin-bottom:4px;">RECEBIDO</div>
-                <div style="font-size:17px;font-weight:700;color:#2ed573;">${fmt(totalPago)}</div>
-            </div>
-            <div style="flex:1;background:white;border-radius:10px;padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-                <div style="font-size:10px;color:#ff4757;font-weight:600;margin-bottom:4px;">A RECEBER</div>
-                <div style="font-size:17px;font-weight:700;color:#ff4757;">${fmt(totalAReceber)}</div>
-            </div>
-            <div style="flex:1;background:white;border-radius:10px;padding:14px;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-                <div style="font-size:10px;color:#6200ea;font-weight:600;margin-bottom:4px;">TOTAL</div>
-                <div style="font-size:17px;font-weight:700;color:#6200ea;">${fmt(totalGeral)}</div>
-            </div>
-        </div>
-        <div style="margin:0 28px 18px;background:white;border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-            <div style="font-size:12px;font-weight:700;color:#333;margin-bottom:10px;">💰 Divisão de Lucros (sobre pagos)</div>
-            <div style="display:flex;gap:8px;">
-                <div style="flex:1;background:${color}12;border-radius:8px;padding:12px;text-align:center;">
-                    <div style="font-size:10px;color:${color};font-weight:600;">VOCÊ (${mePercent}%)</div>
-                    <div style="font-size:16px;font-weight:700;color:${color};margin-top:3px;">${fmt(meuLucro)}</div>
-                </div>
-                <div style="flex:1;background:#f0f0f0;border-radius:8px;padding:12px;text-align:center;">
-                    <div style="font-size:10px;color:#888;font-weight:600;">LOJA (${storePercent}%)</div>
-                    <div style="font-size:16px;font-weight:700;color:#555;margin-top:3px;">${fmt(caixaLoja)}</div>
-                </div>
-            </div>
-        </div>
-        <div style="padding:0 28px 28px;">
-            ${clients.length === 0 ? '<p style="text-align:center;color:#aaa;padding:30px;">Nenhum agendamento.</p>' : `
-            <table style="width:100%;border-collapse:collapse;background:white;border-radius:8px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,0.06);">
-                <thead><tr style="background:#f8f8f8;">
-                    <th style="padding:8px;font-size:10px;color:#888;font-weight:600;text-align:left;">DATA</th>
-                    <th style="padding:8px;font-size:10px;color:#888;font-weight:600;text-align:left;">CLIENTE</th>
-                    <th style="padding:8px;font-size:10px;color:#888;font-weight:600;text-align:left;">TEMA</th>
-                    <th style="padding:8px;font-size:10px;color:#888;font-weight:600;text-align:left;">CATEGORIA</th>
-                    <th style="padding:8px;font-size:10px;color:#888;font-weight:600;text-align:left;">VALOR</th>
-                    <th style="padding:8px;font-size:10px;color:#888;font-weight:600;text-align:left;">STATUS</th>
-                    <th style="padding:8px;font-size:10px;color:#888;font-weight:600;text-align:left;">PGTO</th>
-                </tr></thead>
-                <tbody>${rows}</tbody>
-            </table>`}
-        </div>
-    </div>`;
+    return { doc, fileName: `Relatorio_${(d.profile.name || 'Agenda_Plus').replace(/\s/g, '_')}_${d.fileSuffix}.pdf` };
 }
 
-// --- DOWNLOAD PNG ---
-function downloadReportPNG() {
-    const profile = Storage.get('profile') || { name: 'Agenda Plus' };
-    const today   = new Date().toLocaleDateString('pt-BR').replace(/\//g,'-');
-    const canvas  = document.getElementById('report-canvas');
-    const content = document.getElementById('report-content');
-
-    content.innerHTML = buildReportHTML();
-    canvas.style.left = '-9999px';
-
-    html2canvas(canvas, { scale: 2, useCORS: true, backgroundColor: '#f5f5f5' }).then(c => {
-        const link = document.createElement('a');
-        link.download = `Relatorio_${profile.name.replace(/\s/g,'_')}_${today}.png`;
-        link.href = c.toDataURL('image/png');
-        link.click();
-    });
+// --- BAIXAR PDF ---
+function downloadReportPDF() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert('Não consegui carregar o gerador de PDF. Toque em "Atualizar App" no Perfil e tente de novo.');
+        return;
+    }
+    const { doc, fileName } = buildReportPDF();
+    doc.save(fileName);
 }
 
-// --- COMPARTILHAR ---
-async function shareReport() {
-    const profile = Storage.get('profile') || { name: 'Agenda Plus' };
-    const today   = new Date().toLocaleDateString('pt-BR').replace(/\//g,'-');
-    const canvas  = document.getElementById('report-canvas');
-    const content = document.getElementById('report-content');
-
-    content.innerHTML = buildReportHTML();
-    canvas.style.left = '-9999px';
-
-    html2canvas(canvas, { scale: 2, useCORS: true, backgroundColor: '#f5f5f5' }).then(async c => {
-        c.toBlob(async blob => {
-            const file = new File([blob], `Relatorio_${profile.name}_${today}.png`, { type: 'image/png' });
-            if(navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
-                try {
-                    await navigator.share({ files: [file], title: `Relatório ${profile.name}`, text: 'Relatório de agendamentos' });
-                } catch(e) {
-                    if(e.name !== 'AbortError') downloadReportPNG();
-                }
-            } else {
-                // Fallback: baixa o PNG
-                downloadReportPNG();
-            }
-        }, 'image/png');
-    });
+// --- COMPARTILHAR PDF ---
+async function shareReportPDF() {
+    if (!window.jspdf || !window.jspdf.jsPDF) {
+        alert('Não consegui carregar o gerador de PDF. Toque em "Atualizar App" no Perfil e tente de novo.');
+        return;
+    }
+    const { doc, fileName } = buildReportPDF();
+    const blob = doc.output('blob');
+    const file = new File([blob], fileName, { type: 'application/pdf' });
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try {
+            await navigator.share({ files: [file], title: 'Relatório Agenda Plus', text: 'Relatório de agendamentos' });
+        } catch (e) {
+            if (e.name !== 'AbortError') downloadReportPDF();
+        }
+    } else {
+        downloadReportPDF();
+    }
 }
 
 // --- INICIALIZAÇÃO DOS BOTÕES ---
 window.addEventListener('load', () => {
     const btnDownload = document.getElementById('btn-download-report');
     const btnShare    = document.getElementById('btn-share-report');
-    if(btnDownload) btnDownload.addEventListener('click', downloadReportPNG);
-    if(btnShare)    btnShare.addEventListener('click', shareReport);
+    if(btnDownload) btnDownload.addEventListener('click', downloadReportPDF);
+    if(btnShare)    btnShare.addEventListener('click', shareReportPDF);
 });
 
 // --- SAÍDAS ---
