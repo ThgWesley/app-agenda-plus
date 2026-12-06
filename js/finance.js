@@ -40,7 +40,7 @@ const Finance = {
     },
 
     updateDashboard: () => {
-        const clients = Storage.getBookings();
+        const clients = Storage.get('clients') || [];
         let totalPago = 0;
 
         clients.forEach(c => {

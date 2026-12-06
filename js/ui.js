@@ -31,71 +31,6 @@ function openPicker(type) {
     picker.style.display = 'flex';
 }
 
-// Nome do cliente escolhido na lista de sugestões (para saber se o texto
-// digitado ainda é o cliente selecionado ou se virou outro nome)
-let _selectedClientName = '';
-
-function selectClient(person) {
-    const nameInput = document.getElementById('client-name');
-    const idInput = document.getElementById('client-id');
-    if(nameInput) nameInput.value = person.name;
-    if(idInput) idInput.value = person.id;
-    _selectedClientName = person.name;
-    hideClientSuggestions();
-}
-
-// --- AUTOCOMPLETE DE CLIENTES: mostra os nomes salvos enquanto digita ---
-function showClientSuggestions(term) {
-    const box = document.getElementById('client-suggestions');
-    if(!box) return;
-    term = (term || '').trim();
-    if(!term) { box.style.display = 'none'; box.innerHTML = ''; return; }
-
-    const matches = Storage.getClients().filter(p =>
-        (p.name || '').toLowerCase().includes(term.toLowerCase()));
-
-    box.innerHTML = '';
-    matches.forEach(person => {
-        const div = document.createElement('div');
-        div.className = 'suggestion-item';
-        div.innerText = person.name + (person.phone ? `  ·  ${person.phone}` : '');
-        div.addEventListener('mousedown', (e) => { e.preventDefault(); selectClient(person); });
-        box.appendChild(div);
-    });
-
-    if(matches.length === 0) {
-        const div = document.createElement('div');
-        div.className = 'suggestion-item suggestion-item-create';
-        div.innerText = `+ Cadastrar "${term}" como novo cliente`;
-        div.addEventListener('mousedown', (e) => { e.preventDefault(); openClientModalFromAgenda(term); });
-        box.appendChild(div);
-    }
-
-    box.style.display = 'block';
-}
-
-function hideClientSuggestions() {
-    const box = document.getElementById('client-suggestions');
-    if(box) { box.style.display = 'none'; box.innerHTML = ''; }
-}
-
-// Liga o autocomplete ao campo de cliente do Novo Agendamento
-const clientNameInput = document.getElementById('client-name');
-if(clientNameInput) {
-    clientNameInput.addEventListener('input', () => {
-        const idInput = document.getElementById('client-id');
-        if(idInput && clientNameInput.value !== _selectedClientName) idInput.value = '';
-        showClientSuggestions(clientNameInput.value);
-    });
-    clientNameInput.addEventListener('focus', () => showClientSuggestions(clientNameInput.value));
-}
-
-// Tocar fora do campo fecha a lista de sugestões
-document.addEventListener('click', (e) => {
-    const field = document.querySelector('.client-field');
-    if(field && !field.contains(e.target)) hideClientSuggestions();
-});
-
 function selectOption(value) {
     if(currentPickerType === 'category') {
         const mainCat = document.getElementById('main-category');
@@ -131,91 +66,6 @@ function closePicker() {
     const picker = document.getElementById('custom-picker');
     if(picker) picker.style.display = 'none';
 }
-
-// --- CADASTRO DE CLIENTES (nome, telefone e endereço) ---
-let _clientModalFromAgenda = false;
-
-function openClientModal(personId, presetName) {
-    const modal = document.getElementById('modal-client');
-    const title = document.getElementById('modal-client-title');
-    const form = document.getElementById('client-form');
-    if(!modal || !form) return;
-    form.reset();
-    const editingId = document.getElementById('editing-person-id');
-    if(personId) {
-        const person = Storage.getClients().find(p => p.id === personId);
-        if(!person) return;
-        if(title) title.innerText = 'Editar Cliente';
-        if(editingId) editingId.value = person.id;
-        document.getElementById('person-name').value = person.name || '';
-        document.getElementById('person-phone').value = person.phone || '';
-        document.getElementById('person-address').value = person.address || '';
-    } else {
-        if(title) title.innerText = 'Novo Cliente';
-        if(editingId) editingId.value = '';
-        if(presetName) document.getElementById('person-name').value = presetName;
-    }
-    modal.style.display = 'block';
-    document.body.style.overflow = 'hidden';
-}
-
-function openClientModalFromAgenda(presetName) {
-    _clientModalFromAgenda = true;
-    openClientModal(null, presetName);
-}
-
-function closeClientModal() {
-    const modal = document.getElementById('modal-client');
-    if(modal) modal.style.display = 'none';
-    document.body.style.overflow = '';
-    _clientModalFromAgenda = false;
-}
-
-function confirmDeletePerson(personId) {
-    const person = Storage.getClients().find(p => p.id === personId);
-    const personName = person ? person.name : 'este cliente';
-    if(!confirm(`Excluir ${personName} da lista de clientes? Os agendamentos dessa pessoa serão mantidos.`)) return;
-    let people = Storage.getClients();
-    people = people.filter(p => p.id !== personId);
-    Storage.set('clients', people);
-    const searchVal = document.getElementById('client-search') ? document.getElementById('client-search').value.toLowerCase() : '';
-    renderClients(searchVal);
-}
-
-const clientForm = document.getElementById('client-form');
-if(clientForm) {
-    clientForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const name = document.getElementById('person-name').value.trim();
-        const phone = document.getElementById('person-phone').value.trim();
-        const address = document.getElementById('person-address').value.trim();
-        const editingId = document.getElementById('editing-person-id');
-        const isEditing = editingId && editingId.value !== '';
-        let people = Storage.getClients();
-        let savedPerson = null;
-
-        if(isEditing) {
-            const idx = people.findIndex(p => p.id === parseInt(editingId.value));
-            if(idx !== -1) {
-                people[idx] = { ...people[idx], name, phone, address };
-                savedPerson = people[idx];
-            }
-        } else {
-            savedPerson = { id: Date.now(), name, phone, address };
-            people.push(savedPerson);
-        }
-
-        Storage.set('clients', people);
-        const fromAgenda = _clientModalFromAgenda;
-        closeClientModal();
-        renderClients();
-        // Se o cliente foi criado a partir do Novo Agendamento, já deixa ele selecionado
-        if(fromAgenda && savedPerson) selectClient(savedPerson);
-    });
-}
-
-const closeClientModalBtn = document.getElementById('close-client-modal');
-if(closeClientModalBtn) closeClientModalBtn.onclick = closeClientModal;
 
 function toggleBalloonColors() {
     const checkbox = document.getElementById('has-balloons');
@@ -323,11 +173,11 @@ function openStatusModal(clientId, clientName) {
 
 function setClientStatus(newStatus) {
     if(currentStatusClientId === null) return;
-    const clients = Storage.getBookings();
+    const clients = Storage.get('clients') || [];
     const idx = clients.findIndex(c => c.id === currentStatusClientId);
     if(idx !== -1) {
         clients[idx].status = newStatus;
-        Storage.set('bookings', clients);
+        Storage.set('clients', clients);
         renderClients();
         if(typeof Finance !== 'undefined') Finance.updateDashboard();
         // Atualiza eventos do dia se estiver na aba agenda
@@ -363,9 +213,9 @@ function closeClientActions() {
 function confirmDeleteClient() {
     if(currentActionClientId === null) return;
     if(!confirm('Deseja realmente excluir este agendamento?')) return;
-    let clients = Storage.getBookings();
+    let clients = Storage.get('clients') || [];
     clients = clients.filter(c => c.id !== currentActionClientId);
-    Storage.set('bookings', clients);
+    Storage.set('clients', clients);
     renderClients();
     if(typeof Finance !== 'undefined') Finance.updateDashboard();
     if(typeof renderCalendar === 'function') renderCalendar();
@@ -374,17 +224,14 @@ function confirmDeleteClient() {
 }
 
 function openEditModal() {
-    const clients = Storage.getBookings();
+    const clients = Storage.get('clients') || [];
     const client = clients.find(c => c.id === currentActionClientId);
     if(!client) return;
 
     closeClientActions();
 
-    // Preenche o formulário com os dados do agendamento
+    // Preenche o formulário com os dados do cliente
     document.getElementById('client-name').value = client.clientName || '';
-    const clientIdInput = document.getElementById('client-id');
-    if(clientIdInput) clientIdInput.value = client.clientId || '';
-    _selectedClientName = client.clientName || '';
     document.getElementById('event-date').value = client.date || '';
     document.getElementById('kit-name').value = client.kitName || '';
     document.getElementById('kit-value').value = client.value || '';
@@ -460,10 +307,6 @@ function resetFormToNew() {
 
     if(document.getElementById('selected-category-text')) document.getElementById('selected-category-text').innerText = 'Selecionar kit...';
     if(document.getElementById('selected-payment-text')) document.getElementById('selected-payment-text').innerText = 'Selecionar pagamento...';
-    if(document.getElementById('client-name')) document.getElementById('client-name').value = '';
-    if(document.getElementById('client-id')) document.getElementById('client-id').value = '';
-    _selectedClientName = '';
-    hideClientSuggestions();
     if(document.getElementById('balloon-input-group')) document.getElementById('balloon-input-group').style.display = 'none';
     if(document.getElementById('btn-clear-category')) document.getElementById('btn-clear-category').style.display = 'none';
     if(document.getElementById('category-arrow')) document.getElementById('category-arrow').style.display = 'inline-block';
@@ -541,11 +384,9 @@ window.onclick = (event) => {
     const cropModal = document.getElementById('modal-crop');
     const statusModal = document.getElementById('modal-status');
     const actionsModal = document.getElementById('modal-client-actions');
-    const clientModal = document.getElementById('modal-client');
     if(event.target == modal) fnCloseModal();
     if(event.target == picker) closePicker();
     if(event.target == cropModal) closeCropModal();
-    if(event.target == clientModal) closeClientModal();
     if(event.target == statusModal) { statusModal.style.display = 'none'; document.body.style.overflow = ''; currentStatusClientId = null; }
     if(event.target == actionsModal) closeClientActions();
 };
@@ -631,11 +472,6 @@ const form = document.getElementById('add-client-form');
 if(form) {
     form.addEventListener('submit', (e) => {
         e.preventDefault();
-        const selectedClientName = document.getElementById('client-name').value;
-        if(!selectedClientName) {
-            alert('Selecione um cliente na lista. Se ele ainda não está cadastrado, toque em "+ Cadastrar novo cliente".');
-            return;
-        }
         const submitBtn = form.querySelector('button[type="submit"]');
         submitBtn.innerText = "Salvando...";
         submitBtn.disabled = true;
@@ -654,7 +490,7 @@ if(form) {
         const editingId = document.getElementById('editing-client-id');
         const isEditing = editingId && editingId.value !== '';
 
-        let clients = Storage.getBookings();
+        let clients = Storage.get('clients') || [];
 
         if(isEditing) {
             // Atualiza cliente existente
@@ -663,7 +499,6 @@ if(form) {
                 clients[idx] = {
                     ...clients[idx],
                     clientName: document.getElementById('client-name').value,
-                    clientId: parseInt(document.getElementById('client-id').value) || null,
                     date: document.getElementById('event-date').value,
                     category: categoryVal,
                     kitName: document.getElementById('kit-name').value,
@@ -680,7 +515,6 @@ if(form) {
                 id: Date.now(),
                 photo: base64,
                 clientName: document.getElementById('client-name').value,
-                clientId: parseInt(document.getElementById('client-id').value) || null,
                 date: document.getElementById('event-date').value,
                 category: categoryVal,
                 kitName: document.getElementById('kit-name').value,
@@ -691,7 +525,7 @@ if(form) {
             });
         }
 
-        Storage.set('bookings', clients);
+        Storage.set('clients', clients);
         form.reset();
 
         // Reset visual
@@ -721,52 +555,69 @@ if(form) {
     });
 }
 
-// Renderizar lista de Clientes (cadastro de pessoas: nome, telefone e endereço)
-function renderClients(filterTerm = "") {
+// Renderizar lista de Clientes
+function renderClients(filterTerm = "", filterStatus = null, filterCategory = null) {
     const list = document.getElementById('clients-list');
     if(!list) return;
 
-    let people = Storage.getClients();
+    let clients = Storage.get('clients') || [];
 
     if (filterTerm) {
-        const term = filterTerm.toLowerCase();
-        people = people.filter(p =>
-            (p.name || '').toLowerCase().includes(term) ||
-            (p.phone || '').toLowerCase().includes(term) ||
-            (p.address || '').toLowerCase().includes(term)
+        clients = clients.filter(c =>
+            (c.clientName || '').toLowerCase().includes(filterTerm) ||
+            (c.kitName || '').toLowerCase().includes(filterTerm)
         );
     }
 
-    if (people.length === 0) {
-        list.innerHTML = `<div class="empty-state">${filterTerm ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado. Toque em "+ Novo Cliente" para cadastrar.'}</div>`;
+    // Usar estado global de filtros se não passado
+    if (filterStatus === null) filterStatus = window._filterStatus || '';
+    if (filterCategory === null) filterCategory = window._filterCategory || '';
+
+    if (filterStatus) {
+        clients = clients.filter(c => c.status === filterStatus);
+    }
+
+    if (filterCategory) {
+        clients = clients.filter(c => (c.category || '').includes(filterCategory));
+    }
+
+    if (clients.length === 0) {
+        list.innerHTML = `<div class="empty-state">${filterTerm || filterStatus || filterCategory ? 'Nenhum cliente encontrado.' : 'Nenhum cliente cadastrado.'}</div>`;
         return;
     }
 
-    people.sort((a, b) => (a.name || '').localeCompare(b.name || '', 'pt-BR'));
+    clients.sort((a, b) => new Date(a.date) - new Date(b.date));
 
-    list.innerHTML = people.map((p, index) => {
-        const initial = (p.name || '?').trim().charAt(0).toUpperCase();
-        const phoneHtml = p.phone ? `<p class="info-line"><span class="info-icon">📱</span> <a href="tel:${p.phone.replace(/[^0-9+]/g, '')}" style="color:inherit; text-decoration:none;">${p.phone}</a></p>` : '';
-        const addressHtml = p.address ? `<p class="info-line"><span class="info-icon">📍</span> ${p.address}</p>` : '';
-        return `
+    const statusLabel = { pendente: 'Pendente', '50': '50% Pago', pago: 'Pago Total', credito: 'Crédito' };
+
+    list.innerHTML = clients.map((c, index) => `
         <div class="client-card" style="animation-delay: ${index * 50}ms">
             <div class="client-photo-wrapper">
-                <div class="client-photo glass-card">${initial}</div>
+                <div class="client-photo glass-card">
+                    ${c.photo ? `<img src="${c.photo}" loading="lazy">` : '🎈'}
+                </div>
             </div>
             <div class="client-info">
                 <div class="client-header-row">
-                    <h3>${p.name}</h3>
-                    <div style="display:flex; gap:6px;">
-                        <button class="btn-mini" onclick="openClientModal(${p.id})">✏️ Editar</button>
-                        <button class="btn-mini btn-mini-danger" onclick="confirmDeletePerson(${p.id})">🗑️</button>
+                    <h3>${c.clientName}</h3>
+                    <div style="display:flex; align-items:center; gap:6px;">
+                        <span class="event-date-tag">${c.date.split('-').reverse().join('/')}</span>
+                        <button class="btn-card-actions" onclick="openClientActions(${c.id}, '${(c.clientName||'').replace(/'/g,"\'")}')">⋯</button>
                     </div>
                 </div>
-                ${phoneHtml}
-                ${addressHtml}
-                ${(!p.phone && !p.address) ? '<p class="info-line">Sem telefone ou endereço cadastrado.</p>' : ''}
+                <p class="info-line"><span class="info-icon">🎁</span> <span class="kit-theme">${c.kitName || '—'}</span></p>
+                <p class="info-line"><span class="info-icon">🏷️</span> ${c.category || '—'}</p>
+                <div class="client-footer-row">
+                    <p class="price-tag">R$ ${(parseFloat(c.value)||0).toFixed(2).replace('.',',')}</p>
+                    <button class="status-chip status-chip-${c.status}" onclick="openStatusModal(${c.id}, '${(c.clientName||'').replace(/'/g,"\'")}')">
+                        ${statusLabel[c.status] || c.status}
+                    </button>
+                </div>
+                <p class="info-line" style="margin-top:3px; font-size:11px;">💳 ${c.method || 'N/A'}</p>
+                ${c.adicionais && c.adicionais.length > 0 ? `<p class="info-line" style="margin-top:3px; font-size:11px; color:var(--primary);">📦 Adicionais: ${c.adicionais.map(a=>a.nome).join(', ')} (+R$ ${c.adicionais.reduce((s,a)=>s+(parseFloat(a.valor)||0),0).toFixed(2).replace('.',',')})</p>` : ''}
             </div>
-        </div>`;
-    }).join('');
+        </div>
+    `).join('');
 }
 
 // Aplicar Configurações de Perfil
@@ -841,6 +692,33 @@ if(appColorInput) {
 }
 
 // Crop modal para foto de perfil (reutiliza o mesmo modal)
+// Filtros de Clientes
+window._filterStatus = '';
+window._filterCategory = '';
+
+function toggleFilterPanel() {
+    const panel = document.getElementById('filter-panel');
+    if(!panel) return;
+    panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
+document.addEventListener('click', (e) => {
+    const chip = e.target.closest('.filter-chip');
+    if(!chip) return;
+    const group = chip.dataset.group;
+    const value = chip.dataset.value;
+    // Deselect siblings
+    document.querySelectorAll(`.filter-chip[data-group="${group}"]`).forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    if(group === 'status') window._filterStatus = value;
+    if(group === 'category') window._filterCategory = value;
+    // Update badge
+    const badge = document.getElementById('filter-badge');
+    if(badge) badge.style.display = (window._filterStatus || window._filterCategory) ? 'inline' : 'none';
+    const searchVal = document.getElementById('client-search') ? document.getElementById('client-search').value.toLowerCase() : '';
+    renderClients(searchVal);
+});
+
 // Botão de forçar atualização
 const btnForceUpdate = document.getElementById('btn-force-update');
 if(btnForceUpdate) {
@@ -870,5 +748,4 @@ if(btnForceUpdate) {
 window.onload = () => {
     applyProfile();
     if(typeof renderCalendar === 'function') renderCalendar();
-    if(typeof renderClients === 'function') renderClients();
 };
