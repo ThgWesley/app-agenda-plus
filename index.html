@@ -241,6 +241,19 @@
                     <button class="btn-primary ripple" onclick="GoogleSync.syncAllEvents()">📤 Sincronizar com Google</button>
                 </div>
 
+                <!-- Backup dos dados -->
+                <div class="glass-card form-container" style="margin-top:15px;">
+                    <h3 style="font-size:15px; font-weight:600; margin-bottom:15px;">💾 Backup dos dados</h3>
+                    <p id="backup-info" style="font-size:13px; color:var(--text-sub); margin-bottom:15px;">Carregando...</p>
+                    <p style="font-size:12px; color:var(--text-sub); margin-bottom:15px;">Salve uma cópia de todos os clientes e agendamentos para restaurar em outro celular.</p>
+                    <div style="display:flex; flex-direction:column; gap:10px;">
+                        <button class="btn-primary ripple" onclick="exportBackup()">⬇️ Exportar backup</button>
+                        <label class="btn-primary ripple" style="background:var(--bg); color:var(--primary); border:2px solid var(--primary); box-shadow:none; text-align:center;">⬆️ Importar backup
+                            <input type="file" id="backup-file-input" accept=".json,application/json" hidden onchange="importBackupFile(this)">
+                        </label>
+                    </div>
+                </div>
+
                 <!-- Notificações -->
                 <!-- Google Calendar -->
                 <div class="glass-card form-container" style="margin-top:15px;">
@@ -570,6 +583,7 @@
     </div>
 
     <script src="js/storage.js"></script>
+    <script src="js/backup.js"></script>
     <script src="js/google-sync.js"></script>
     <script src="js/app.js"></script>
     <script src="js/finance.js"></script>

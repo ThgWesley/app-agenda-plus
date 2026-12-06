@@ -1,0 +1,86 @@
+// Backup e restauração dos dados (clientes, agendamentos, perfil e saídas).
+// O backup é um arquivo JSON no celular, para passar os dados de um
+// aparelho para o outro sem depender de nuvem.
+
+function collectBackupData() {
+    const saidas = {};
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('saidas_') === 0) {
+            saidas[key] = Storage.get(key);
+        }
+    }
+    return {
+        app: 'agenda-plus',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        data: {
+            clients: Storage.getClients(),
+            bookings: Storage.getBookings(),
+            profile: Storage.get('profile'),
+            settings: Storage.get('settings'),
+            saidas: saidas
+        }
+    };
+}
+
+function renderBackupInfo() {
+    const el = document.getElementById('backup-info');
+    if (!el) return;
+    const clients = Storage.getClients();
+    const bookings = Storage.getBookings();
+    el.innerText = `Neste aparelho: ${clients.length} cliente(s) · ${bookings.length} agendamento(s) salvo(s).`;
+}
+
+function exportBackup() {
+    const backup = collectBackupData();
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const today = new Date().toISOString().slice(0, 10);
+    a.href = url;
+    a.download = `agenda-plus-backup-${today}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    alert(`Backup exportado com ${backup.data.clients.length} cliente(s) e ${backup.data.bookings.length} agendamento(s). Guarde esse arquivo.`);
+}
+
+function importBackupFile(input) {
+    const file = input.files && input.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function() {
+        try {
+            const backup = JSON.parse(reader.result);
+            const data = backup && backup.data;
+            if (!data || (!Array.isArray(data.clients) && !Array.isArray(data.bookings))) {
+                alert('Esse arquivo não é um backup válido do Agenda Plus.');
+                return;
+            }
+            const nClients = (data.clients || []).length;
+            const nBookings = (data.bookings || []).length;
+            if (!confirm(`Importar o backup com ${nClients} cliente(s) e ${nBookings} agendamento(s)? Os dados atuais deste aparelho serão substituídos.`)) return;
+
+            if (Array.isArray(data.clients)) Storage.set('clients', data.clients);
+            if (Array.isArray(data.bookings)) Storage.set('bookings', data.bookings);
+            if (data.profile) Storage.set('profile', data.profile);
+            if (data.settings) Storage.set('settings', data.settings);
+            if (data.saidas) {
+                Object.keys(data.saidas).forEach(k => Storage.set(k, data.saidas[k]));
+            }
+            // Se o backup for do formato antigo (agendamentos em 'clients'),
+            // a migração converte para o formato novo.
+            Storage.migrateIfNeeded();
+            alert('Backup importado. O app vai recarregar.');
+            location.reload();
+        } catch (e) {
+            alert('Não consegui ler esse arquivo de backup.');
+        }
+    };
+    reader.readAsText(file);
+    input.value = '';
+}
+
+renderBackupInfo();
