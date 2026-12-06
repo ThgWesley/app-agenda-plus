@@ -19,27 +19,8 @@ function openPicker(type) {
     const list = document.getElementById('picker-options');
     const title = document.getElementById('picker-title');
     if(!picker || !list) return;
-    title.innerText = type === 'category' ? 'Escolha o Serviço' : type === 'client' ? 'Escolha o Cliente' : 'Forma de Pagamento';
+    title.innerText = type === 'category' ? 'Escolha o Serviço' : 'Forma de Pagamento';
     list.innerHTML = '';
-
-    // Lista de clientes salvos (cadastro da aba Clientes)
-    if(type === 'client') {
-        const people = Storage.getClients();
-        if(people.length === 0) {
-            list.innerHTML = '<p style="text-align:center; color:var(--text-sub); font-size:14px; padding:10px;">Nenhum cliente cadastrado ainda.<br>Toque em "+ Cadastrar novo cliente".</p>';
-        } else {
-            people.forEach(person => {
-                const div = document.createElement('div');
-                div.className = 'picker-option';
-                div.innerText = person.name;
-                div.onclick = () => selectClient(person);
-                list.appendChild(div);
-            });
-        }
-        picker.style.display = 'flex';
-        return;
-    }
-
     optionsData[type].forEach(opt => {
         const div = document.createElement('div');
         div.className = 'picker-option';
@@ -50,15 +31,70 @@ function openPicker(type) {
     picker.style.display = 'flex';
 }
 
+// Nome do cliente escolhido na lista de sugestões (para saber se o texto
+// digitado ainda é o cliente selecionado ou se virou outro nome)
+let _selectedClientName = '';
+
 function selectClient(person) {
     const nameInput = document.getElementById('client-name');
     const idInput = document.getElementById('client-id');
-    const textDisplay = document.getElementById('selected-client-text');
     if(nameInput) nameInput.value = person.name;
     if(idInput) idInput.value = person.id;
-    if(textDisplay) textDisplay.innerText = person.name;
-    closePicker();
+    _selectedClientName = person.name;
+    hideClientSuggestions();
 }
+
+// --- AUTOCOMPLETE DE CLIENTES: mostra os nomes salvos enquanto digita ---
+function showClientSuggestions(term) {
+    const box = document.getElementById('client-suggestions');
+    if(!box) return;
+    term = (term || '').trim();
+    if(!term) { box.style.display = 'none'; box.innerHTML = ''; return; }
+
+    const matches = Storage.getClients().filter(p =>
+        (p.name || '').toLowerCase().includes(term.toLowerCase()));
+
+    box.innerHTML = '';
+    matches.forEach(person => {
+        const div = document.createElement('div');
+        div.className = 'suggestion-item';
+        div.innerText = person.name + (person.phone ? `  ·  ${person.phone}` : '');
+        div.addEventListener('mousedown', (e) => { e.preventDefault(); selectClient(person); });
+        box.appendChild(div);
+    });
+
+    if(matches.length === 0) {
+        const div = document.createElement('div');
+        div.className = 'suggestion-item suggestion-item-create';
+        div.innerText = `+ Cadastrar "${term}" como novo cliente`;
+        div.addEventListener('mousedown', (e) => { e.preventDefault(); openClientModalFromAgenda(term); });
+        box.appendChild(div);
+    }
+
+    box.style.display = 'block';
+}
+
+function hideClientSuggestions() {
+    const box = document.getElementById('client-suggestions');
+    if(box) { box.style.display = 'none'; box.innerHTML = ''; }
+}
+
+// Liga o autocomplete ao campo de cliente do Novo Agendamento
+const clientNameInput = document.getElementById('client-name');
+if(clientNameInput) {
+    clientNameInput.addEventListener('input', () => {
+        const idInput = document.getElementById('client-id');
+        if(idInput && clientNameInput.value !== _selectedClientName) idInput.value = '';
+        showClientSuggestions(clientNameInput.value);
+    });
+    clientNameInput.addEventListener('focus', () => showClientSuggestions(clientNameInput.value));
+}
+
+// Tocar fora do campo fecha a lista de sugestões
+document.addEventListener('click', (e) => {
+    const field = document.querySelector('.client-field');
+    if(field && !field.contains(e.target)) hideClientSuggestions();
+});
 
 function selectOption(value) {
     if(currentPickerType === 'category') {
@@ -99,7 +135,7 @@ function closePicker() {
 // --- CADASTRO DE CLIENTES (nome, telefone e endereço) ---
 let _clientModalFromAgenda = false;
 
-function openClientModal(personId) {
+function openClientModal(personId, presetName) {
     const modal = document.getElementById('modal-client');
     const title = document.getElementById('modal-client-title');
     const form = document.getElementById('client-form');
@@ -117,14 +153,15 @@ function openClientModal(personId) {
     } else {
         if(title) title.innerText = 'Novo Cliente';
         if(editingId) editingId.value = '';
+        if(presetName) document.getElementById('person-name').value = presetName;
     }
     modal.style.display = 'block';
     document.body.style.overflow = 'hidden';
 }
 
-function openClientModalFromAgenda() {
+function openClientModalFromAgenda(presetName) {
     _clientModalFromAgenda = true;
-    openClientModal();
+    openClientModal(null, presetName);
 }
 
 function closeClientModal() {
@@ -347,8 +384,7 @@ function openEditModal() {
     document.getElementById('client-name').value = client.clientName || '';
     const clientIdInput = document.getElementById('client-id');
     if(clientIdInput) clientIdInput.value = client.clientId || '';
-    const clientText = document.getElementById('selected-client-text');
-    if(clientText) clientText.innerText = client.clientName || 'Selecionar cliente...';
+    _selectedClientName = client.clientName || '';
     document.getElementById('event-date').value = client.date || '';
     document.getElementById('kit-name').value = client.kitName || '';
     document.getElementById('kit-value').value = client.value || '';
@@ -424,9 +460,10 @@ function resetFormToNew() {
 
     if(document.getElementById('selected-category-text')) document.getElementById('selected-category-text').innerText = 'Selecionar kit...';
     if(document.getElementById('selected-payment-text')) document.getElementById('selected-payment-text').innerText = 'Selecionar pagamento...';
-    if(document.getElementById('selected-client-text')) document.getElementById('selected-client-text').innerText = 'Selecionar cliente...';
     if(document.getElementById('client-name')) document.getElementById('client-name').value = '';
     if(document.getElementById('client-id')) document.getElementById('client-id').value = '';
+    _selectedClientName = '';
+    hideClientSuggestions();
     if(document.getElementById('balloon-input-group')) document.getElementById('balloon-input-group').style.display = 'none';
     if(document.getElementById('btn-clear-category')) document.getElementById('btn-clear-category').style.display = 'none';
     if(document.getElementById('category-arrow')) document.getElementById('category-arrow').style.display = 'inline-block';

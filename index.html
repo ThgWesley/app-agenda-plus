@@ -360,14 +360,11 @@
                         </div>
 
                         <div class="form-row">
-                            <div class="form-group">
+                            <div class="form-group client-field">
                                 <label>Cliente</label>
-                                <div class="custom-select-trigger" id="select-client-trigger" onclick="openPicker('client')" style="margin: 0;">
-                                    <span id="selected-client-text">Selecionar cliente...</span>
-                                    <i class="arrow-down"></i>
-                                </div>
-                                <input type="hidden" id="client-name" value="">
+                                <input type="text" id="client-name" placeholder="Digite o nome do cliente..." autocomplete="off">
                                 <input type="hidden" id="client-id" value="">
+                                <div id="client-suggestions" class="suggestions-list" style="display:none;"></div>
                                 <button type="button" class="link-btn" onclick="openClientModalFromAgenda()">+ Cadastrar novo cliente</button>
                             </div>
                             <div class="form-group">
