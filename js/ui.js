@@ -761,6 +761,8 @@ function renderClients(filterTerm = "") {
         const initial = (p.name || '?').trim().charAt(0).toUpperCase();
         const phoneHtml = p.phone ? `<p class="info-line"><span class="info-icon">📱</span> <a href="tel:${p.phone.replace(/[^0-9+]/g, '')}" style="color:inherit; text-decoration:none;">${p.phone}</a></p>` : '';
         const addressHtml = p.address ? `<p class="info-line"><span class="info-icon">📍</span> ${p.address}</p>` : '';
+        const waUrl = whatsappUrl(p.phone);
+        const waBtn = waUrl ? `<a class="btn-wa-circle" href="${waUrl}" target="_blank" rel="noopener" title="Conversar com ${p.name} no WhatsApp"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg></a>` : '';
         return `
         <div class="client-card" style="animation-delay: ${index * 50}ms">
             <div class="client-photo-wrapper">
@@ -769,7 +771,8 @@ function renderClients(filterTerm = "") {
             <div class="client-info">
                 <div class="client-header-row">
                     <h3>${p.name}</h3>
-                    <div style="display:flex; gap:6px;">
+                    <div style="display:flex; gap:6px; align-items:center;">
+                        ${waBtn}
                         <button class="btn-mini" onclick="openClientModal(${p.id})">✏️ Editar</button>
                         <button class="btn-mini btn-mini-danger" onclick="confirmDeletePerson(${p.id})">🗑️</button>
                     </div>

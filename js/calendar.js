@@ -76,11 +76,19 @@ function loadDailyEvents(dateStr) {
     const statusColors = { pendente: 'var(--red)', '50': 'var(--orange)', pago: 'var(--green)', credito: '#0088ff' };
 
     // Telefone do agendamento: vem no próprio agendamento (antigos) ou do
-    // cadastro do cliente (novos, que guardam só o clientId).
+    // cadastro do cliente (novos, que guardam só o clientId). Os agendamentos
+    // antigos não têm clientId, então procura também pelo nome do cliente.
+    const normName = (s) => (s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     const bookingPhone = (c) => {
         if (c.phone) return c.phone;
+        const people = Storage.getClients();
         if (c.clientId) {
-            const person = Storage.getClients().find(p => p.id === c.clientId);
+            const person = people.find(p => p.id === c.clientId);
+            if (person && person.phone) return person.phone;
+        }
+        if (c.clientName) {
+            const key = normName(c.clientName);
+            const person = people.find(p => normName(p.name) === key);
             if (person && person.phone) return person.phone;
         }
         return null;
