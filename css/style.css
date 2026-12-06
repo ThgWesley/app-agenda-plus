@@ -493,6 +493,14 @@ nav {
     box-shadow: 0 2px 8px rgba(37, 211, 102, 0.35);
 }
 .btn-whatsapp:active { transform: scale(0.96); background: #1eb856; }
+/* Botão redondo do WhatsApp no cartão do evento (agenda) */
+.btn-wa-circle {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; border-radius: 50%;
+    background: #25D366; color: #fff; text-decoration: none; flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(37, 211, 102, 0.4);
+}
+.btn-wa-circle:active { transform: scale(0.92); background: #1eb856; }
 .link-btn {
     background: none; border: none; color: var(--primary); font-size: 13px;
     font-weight: 600; cursor: pointer; padding: 8px 2px 0; text-align: left;

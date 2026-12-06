@@ -67,15 +67,30 @@ document.getElementById('next-month').onclick = () => { currentMonth++; if (curr
 function loadDailyEvents(dateStr) {
     const list = document.getElementById('events-list');
     const clients = Storage.getBookings().filter(c => c.date === dateStr);
-    
+
     if (clients.length === 0) {
         list.innerHTML = `<div class="empty-state">Nenhum evento agendado para ${dateStr.split('-').reverse().join('/')}.</div>`;
         return;
     }
 
     const statusColors = { pendente: 'var(--red)', '50': 'var(--orange)', pago: 'var(--green)', credito: '#0088ff' };
-    
-    list.innerHTML = clients.map(c => `
+
+    // Telefone do agendamento: vem no próprio agendamento (antigos) ou do
+    // cadastro do cliente (novos, que guardam só o clientId).
+    const bookingPhone = (c) => {
+        if (c.phone) return c.phone;
+        if (c.clientId) {
+            const person = Storage.getClients().find(p => p.id === c.clientId);
+            if (person && person.phone) return person.phone;
+        }
+        return null;
+    };
+    const waSvg = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+
+    list.innerHTML = clients.map(c => {
+        const waUrl = (typeof whatsappUrl === 'function') ? whatsappUrl(bookingPhone(c)) : null;
+        const waBtn = waUrl ? `<a class="btn-wa-circle" href="${waUrl}" target="_blank" rel="noopener" title="Conversar com ${c.clientName} no WhatsApp">${waSvg}</a>` : '';
+        return `
         <div class="client-card" style="margin-top:10px; padding: 12px; box-shadow: none; border: 1px solid var(--border);">
             <div class="client-photo" style="width:40px; height:40px; font-size:18px;">
                 ${c.photo ? `<img src="${c.photo}">` : '🎈'}
@@ -88,11 +103,14 @@ function loadDailyEvents(dateStr) {
                 <p style="font-size:11px; color: var(--primary); font-weight:500; margin:2px 0;">${c.kitName} (${c.category})</p>
                 <div style="display:flex; align-items:center; justify-content:space-between; margin-top:4px;">
                     <p class="price-tag" style="font-size:12px; margin:0;">R$ ${(parseFloat(c.value)||0).toFixed(2).replace('.',',')}</p>
-                    <button onclick="openStatusModal(${c.id}, '${(c.clientName||'').replace(/'/g,"\\'")}')"
-                        style="width:22px; height:22px; border-radius:50%; border:2px solid white; box-shadow:0 2px 6px rgba(0,0,0,0.25); background:${statusColors[c.status]||'var(--red)'}; cursor:pointer; padding:0; flex-shrink:0;">
-                    </button>
+                    <div style="display:flex; align-items:center; gap:8px; flex-shrink:0;">
+                        ${waBtn}
+                        <button onclick="openStatusModal(${c.id}, '${(c.clientName||'').replace(/'/g,"\\'")}')"
+                            style="width:22px; height:22px; border-radius:50%; border:2px solid white; box-shadow:0 2px 6px rgba(0,0,0,0.25); background:${statusColors[c.status]||'var(--red)'}; cursor:pointer; padding:0; flex-shrink:0;">
+                        </button>
+                    </div>
                 </div>
             </div>
-        </div>
-    `).join('');
+        </div>`;
+    }).join('');
 }
