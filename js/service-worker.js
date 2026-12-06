@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agenda-plus-v7';
+const CACHE_NAME = 'agenda-plus-v3';
 const ASSETS = [
     './',
     './index.html',
@@ -6,7 +6,6 @@ const ASSETS = [
     './js/app.js',
     './js/ui.js',
     './js/storage.js',
-    './js/backup.js',
     './js/calendar.js',
     './js/finance.js',
     './js/report.js',
@@ -32,21 +31,6 @@ self.addEventListener('activate', event => {
 });
 
 self.addEventListener('fetch', event => {
-    const url = new URL(event.request.url);
-    const isPage = event.request.mode === 'navigate' ||
-        url.pathname.endsWith('.html') || url.pathname.endsWith('/');
-    if (isPage) {
-        // Páginas: tenta a rede primeiro para a atualização chegar limpa,
-        // e usa o cache só quando estiver offline.
-        event.respondWith(
-            fetch(event.request).then(response => {
-                const copy = response.clone();
-                caches.open(CACHE_NAME).then(cache => cache.put(event.request, copy));
-                return response;
-            }).catch(() => caches.match(event.request))
-        );
-        return;
-    }
     event.respondWith(
         caches.match(event.request).then(response => response || fetch(event.request))
     );
