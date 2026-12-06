@@ -15,7 +15,7 @@ function renderCalendar() {
     const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
     const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
     
-    const clients = Storage.get('clients');
+    const clients = Storage.getBookings();
     // Cria um Set apenas com as datas que possuem eventos para busca rápida
     const eventsSet = new Set(clients.map(c => c.date));
 
@@ -66,7 +66,7 @@ document.getElementById('next-month').onclick = () => { currentMonth++; if (curr
 
 function loadDailyEvents(dateStr) {
     const list = document.getElementById('events-list');
-    const clients = Storage.get('clients').filter(c => c.date === dateStr);
+    const clients = Storage.getBookings().filter(c => c.date === dateStr);
     
     if (clients.length === 0) {
         list.innerHTML = `<div class="empty-state">Nenhum evento agendado para ${dateStr.split('-').reverse().join('/')}.</div>`;

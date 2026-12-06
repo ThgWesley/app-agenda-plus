@@ -60,16 +60,16 @@ const GoogleSync = {
             return;
         }
         
-        const clients = Storage.get('clients') || [];
-        if (clients.length === 0) {
+        const bookings = Storage.getBookings();
+        if (bookings.length === 0) {
             alert('Nenhum evento para sincronizar');
             return;
         }
         
-        console.log(`Sincronizando ${clients.length} eventos...`);
+        console.log(`Sincronizando ${bookings.length} eventos...`);
         let syncedCount = 0;
         
-        clients.forEach((client, index) => {
+        bookings.forEach((client, index) => {
             setTimeout(() => {
                 this.createEvent(client);
                 syncedCount++;
@@ -78,7 +78,7 @@ const GoogleSync = {
         
         setTimeout(() => {
             alert(`✅ ${syncedCount} eventos enviados para Google Calendar!`);
-        }, clients.length * 800);
+        }, bookings.length * 800);
     },
     
     createEvent: function(client) {
