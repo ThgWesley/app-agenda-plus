@@ -36,6 +36,9 @@ function renderBackupInfo() {
     if (Array.isArray(preMigration) && preMigration.length > 0) {
         text += ` Cópia de segurança da migração guardada (${preMigration.length} registro(s) originais).`;
     }
+    if (bookings.length === 0 && clients.some(c => c && (c.clientName !== undefined || c.date !== undefined))) {
+        text += ' Os agendamentos ainda estão no formato antigo.';
+    }
     el.innerText = text;
 }
 
