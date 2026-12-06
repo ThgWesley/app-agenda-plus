@@ -47,12 +47,30 @@ function renderBackupInfo() {
 function exportBackup() {
     const backup = collectBackupData();
     const n = countBookings(backup);
+    const today = new Date().toISOString().slice(0, 10);
+    const filename = `agenda-plus-backup-${today}.json`;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+
+    // No iPhone, o download direto nem sempre salva o arquivo. Usa o menu
+    // de compartilhar do próprio iPhone: ela escolhe onde salvar o arquivo
+    // (Arquivos, WhatsApp, e-mail...). Só usa o download direto quando
+    // o aparelho não oferece o compartilhamento.
+    try {
+        const file = new File([blob], filename, { type: 'application/json' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            navigator.share({ files: [file], title: 'Backup Agenda Plus' }).then(() => {
+                alert(`Backup com ${n} agendamento(s) enviado. Guarde esse arquivo.`);
+            }).catch(() => {
+                // Ela fechou o menu sem escolher: não é erro, não faz nada.
+            });
+            return;
+        }
+    } catch (e) { /* cai para o download direto abaixo */ }
+
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    const today = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `agenda-plus-backup-${today}.json`;
+    a.download = filename;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);

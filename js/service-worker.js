@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agenda-plus-v4';
+const CACHE_NAME = 'agenda-plus-v5';
 const ASSETS = [
     './',
     './index.html',
