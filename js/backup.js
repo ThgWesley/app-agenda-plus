@@ -1,7 +1,6 @@
-// Backup e restauração dos dados (agendamentos, perfil e saídas).
-// Funciona no formato original do app, onde os agendamentos ficam em
-// 'clients'. O backup é um arquivo JSON no celular, para passar os dados
-// de um aparelho para o outro sem depender de nuvem.
+// Backup e restauração dos dados (clientes, agendamentos, perfil e saídas).
+// O backup é um arquivo JSON no celular, para passar os dados de um
+// aparelho para o outro sem depender de nuvem.
 
 function collectBackupData() {
     const saidas = {};
@@ -16,37 +15,35 @@ function collectBackupData() {
         version: 1,
         exportedAt: new Date().toISOString(),
         data: {
-            clients: Storage.get('clients') || [],
-            bookings: Storage.get('bookings') || [],
+            clients: Storage.getClients(),
+            bookings: Storage.getBookings(),
             profile: Storage.get('profile'),
             settings: Storage.get('settings'),
             saidas: saidas,
+            // Cópia de segurança gravada antes da migração (se existir).
             preMigration: Storage.get('backup_antes_da_migracao_v1')
         }
     };
 }
 
-// No formato original, os agendamentos ficam em 'clients'.
-function countBookings(backup) {
-    const data = backup && backup.data ? backup.data : backup;
-    const fromClients = Array.isArray(data.clients)
-        ? data.clients.filter(c => c && (c.clientName !== undefined || c.date !== undefined)).length
-        : 0;
-    const fromBookings = Array.isArray(data.bookings) ? data.bookings.length : 0;
-    return fromClients + fromBookings;
-}
-
 function renderBackupInfo() {
     const el = document.getElementById('backup-info');
     if (!el) return;
-    const backup = collectBackupData();
-    const n = countBookings(backup);
-    el.innerText = `Neste aparelho: ${n} agendamento(s) salvo(s).`;
+    const clients = Storage.getClients();
+    const bookings = Storage.getBookings();
+    const preMigration = Storage.get('backup_antes_da_migracao_v1');
+    let text = `Neste aparelho: ${clients.length} cliente(s) · ${bookings.length} agendamento(s) salvo(s).`;
+    if (Array.isArray(preMigration) && preMigration.length > 0) {
+        text += ` Cópia de segurança da migração guardada (${preMigration.length} registro(s) originais).`;
+    }
+    if (bookings.length === 0 && clients.some(c => c && (c.clientName !== undefined || c.date !== undefined))) {
+        text += ' Os agendamentos ainda estão no formato antigo.';
+    }
+    el.innerText = text;
 }
 
 function exportBackup() {
     const backup = collectBackupData();
-    const n = countBookings(backup);
     const today = new Date().toISOString().slice(0, 10);
     const filename = `agenda-plus-backup-${today}.json`;
     const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -59,7 +56,7 @@ function exportBackup() {
         const file = new File([blob], filename, { type: 'application/json' });
         if (navigator.canShare && navigator.canShare({ files: [file] })) {
             navigator.share({ files: [file], title: 'Backup Agenda Plus' }).then(() => {
-                alert(`Backup com ${n} agendamento(s) enviado. Guarde esse arquivo.`);
+                alert(`Backup com ${backup.data.clients.length} cliente(s) e ${backup.data.bookings.length} agendamento(s) enviado. Guarde esse arquivo.`);
             }).catch(() => {
                 // Ela fechou o menu sem escolher: não é erro, não faz nada.
             });
@@ -75,7 +72,7 @@ function exportBackup() {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    alert(`Backup exportado com ${n} agendamento(s). Guarde esse arquivo.`);
+    alert(`Backup exportado com ${backup.data.clients.length} cliente(s) e ${backup.data.bookings.length} agendamento(s). Guarde esse arquivo.`);
 }
 
 function importBackupFile(input) {
@@ -90,8 +87,9 @@ function importBackupFile(input) {
                 alert('Esse arquivo não é um backup válido do Agenda Plus.');
                 return;
             }
-            const n = countBookings(backup);
-            if (!confirm(`Importar o backup com ${n} agendamento(s)? Os dados atuais deste aparelho serão substituídos.`)) return;
+            const nClients = (data.clients || []).length;
+            const nBookings = (data.bookings || []).length;
+            if (!confirm(`Importar o backup com ${nClients} cliente(s) e ${nBookings} agendamento(s)? Os dados atuais deste aparelho serão substituídos.`)) return;
 
             if (Array.isArray(data.clients)) Storage.set('clients', data.clients);
             if (Array.isArray(data.bookings)) Storage.set('bookings', data.bookings);
@@ -101,6 +99,9 @@ function importBackupFile(input) {
                 Object.keys(data.saidas).forEach(k => Storage.set(k, data.saidas[k]));
             }
             if (data.preMigration) Storage.set('backup_antes_da_migracao_v1', data.preMigration);
+            // Se o backup for do formato antigo (agendamentos em 'clients'),
+            // a migração converte para o formato novo.
+            Storage.migrateIfNeeded();
             alert('Backup importado. O app vai recarregar.');
             location.reload();
         } catch (e) {

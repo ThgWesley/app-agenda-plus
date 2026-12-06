@@ -32,7 +32,7 @@ function renderReport() {
     const now = new Date();
     const curY = now.getFullYear();
     const curM = String(now.getMonth() + 1).padStart(2, '0');
-    const allClients = Storage.get('clients') || [];
+    const allClients = Storage.getBookings();
     const clients = allClients.filter(c => c.date && c.date.startsWith(`${curY}-${curM}`));
     const monthNames = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
     const labelEl = document.getElementById('report-month-label');
@@ -170,7 +170,7 @@ function buildReportHTML() {
     const now = new Date();
     const curY = now.getFullYear();
     const curM = String(now.getMonth() + 1).padStart(2, '0');
-    const allClients = Storage.get('clients') || [];
+    const allClients = Storage.getBookings();
     const clients = allClients.filter(c => c.date && c.date.startsWith(`${curY}-${curM}`));
     const profile  = Storage.get('profile') || { name: 'Agenda Plus', color: '#6200ea' };
     const settings = Storage.get('settings') || { splitPercentage: 50 };
@@ -386,7 +386,7 @@ function saveSaida() {
     // Recalcular loja para passar ao render
     const settings = Storage.get('settings') || { splitPercentage: 50 };
     const storePercent = 100 - (parseFloat(settings.splitPercentage) || 50);
-    const clients = Storage.get('clients') || [];
+    const clients = Storage.getBookings();
     const now = new Date();
     const curY = now.getFullYear();
     const curM = String(now.getMonth()+1).padStart(2,'0');
@@ -407,7 +407,7 @@ function deleteSaida(idx) {
     Storage.set(key, saidas);
     const settings = Storage.get('settings') || { splitPercentage: 50 };
     const storePercent = 100 - (parseFloat(settings.splitPercentage) || 50);
-    const clients = Storage.get('clients') || [];
+    const clients = Storage.getBookings();
     const now = new Date();
     const curY = now.getFullYear();
     const curM = String(now.getMonth()+1).padStart(2,'0');
