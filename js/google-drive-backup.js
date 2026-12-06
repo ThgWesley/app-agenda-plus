@@ -73,7 +73,8 @@ const GoogleDriveBackup = {
         }
         
         try {
-            const clients = Storage.get('clients') || [];
+            const clients = Storage.getClients();
+            const bookings = Storage.getBookings();
             const profile = Storage.get('profile') || {};
             
             const backupData = {
@@ -82,6 +83,7 @@ const GoogleDriveBackup = {
                 userEmail: GoogleConfig.getUserEmail(),
                 data: {
                     clients: clients,
+                    bookings: bookings,
                     profile: profile
                 }
             };
@@ -180,7 +182,14 @@ const GoogleDriveBackup = {
             const backupData = await response.json();
             
             if (backupData.data) {
-                Storage.set('clients', backupData.data.clients || []);
+                if (backupData.data.bookings) {
+                    Storage.set('bookings', backupData.data.bookings || []);
+                    Storage.set('clients', backupData.data.clients || []);
+                } else {
+                    // Backup antigo: os agendamentos estavam em 'clients'
+                    Storage.set('clients', backupData.data.clients || []);
+                    Storage.migrateIfNeeded();
+                }
                 Storage.set('profile', backupData.data.profile || {});
                 console.log('✅ Backup restaurado com sucesso');
                 return true;
@@ -202,7 +211,7 @@ document.addEventListener('DOMContentLoaded', function() {
         originalSetStorage.call(this, key, value);
         
         // Auto-backup se conectado
-        if (GoogleConfig.isConnected() && key === 'clients') {
+        if (GoogleConfig.isConnected() && (key === 'clients' || key === 'bookings')) {
             GoogleDriveBackup.backup();
         }
     };

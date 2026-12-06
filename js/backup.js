@@ -19,7 +19,9 @@ function collectBackupData() {
             bookings: Storage.getBookings(),
             profile: Storage.get('profile'),
             settings: Storage.get('settings'),
-            saidas: saidas
+            saidas: saidas,
+            // Cópia de segurança gravada antes da migração (se existir).
+            preMigration: Storage.get('backup_antes_da_migracao_v1')
         }
     };
 }
@@ -29,7 +31,12 @@ function renderBackupInfo() {
     if (!el) return;
     const clients = Storage.getClients();
     const bookings = Storage.getBookings();
-    el.innerText = `Neste aparelho: ${clients.length} cliente(s) · ${bookings.length} agendamento(s) salvo(s).`;
+    const preMigration = Storage.get('backup_antes_da_migracao_v1');
+    let text = `Neste aparelho: ${clients.length} cliente(s) · ${bookings.length} agendamento(s) salvo(s).`;
+    if (Array.isArray(preMigration) && preMigration.length > 0) {
+        text += ` Cópia de segurança da migração guardada (${preMigration.length} registro(s) originais).`;
+    }
+    el.innerText = text;
 }
 
 function exportBackup() {
@@ -70,6 +77,7 @@ function importBackupFile(input) {
             if (data.saidas) {
                 Object.keys(data.saidas).forEach(k => Storage.set(k, data.saidas[k]));
             }
+            if (data.preMigration) Storage.set('backup_antes_da_migracao_v1', data.preMigration);
             // Se o backup for do formato antigo (agendamentos em 'clients'),
             // a migração converte para o formato novo.
             Storage.migrateIfNeeded();
