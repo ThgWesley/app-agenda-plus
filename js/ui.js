@@ -495,7 +495,15 @@ navItems.forEach(item => {
         if(targetTab) targetTab.classList.add('active');
         if (target === 'tab-clients') renderClients();
         if (target === 'tab-finance') typeof Finance !== 'undefined' && Finance.updateDashboard();
-        if (target === 'tab-calendar') typeof renderCalendar === 'function' && renderCalendar();
+        if (target === 'tab-calendar') {
+            if (typeof renderCalendar === 'function') renderCalendar();
+            // Recarrega os eventos do dia selecionado, para a lista não
+            // ficar com os dados antigos depois de uma edição.
+            if (typeof loadDailyEvents === 'function' && typeof selectedDate !== 'undefined' && selectedDate) {
+                if (typeof markActiveDay === 'function') markActiveDay(selectedDate);
+                loadDailyEvents(selectedDate);
+            }
+        }
         const mainContent = document.getElementById('main-content');
         if(mainContent) mainContent.scrollTop = 0;
     });
@@ -653,6 +661,7 @@ if(form) {
         const base64 = hiddenPhoto && hiddenPhoto.value ? hiddenPhoto.value : null;
         const editingId = document.getElementById('editing-client-id');
         const isEditing = editingId && editingId.value !== '';
+        const savedDate = document.getElementById('event-date') ? document.getElementById('event-date').value : '';
 
         let clients = Storage.getBookings();
 
@@ -715,9 +724,13 @@ if(form) {
         renderClients();
         if(typeof Finance !== 'undefined') Finance.updateDashboard();
         if(typeof renderCalendar === 'function') renderCalendar();
-
-        const clientsTab = document.querySelector('[data-target="tab-clients"]');
-        if(clientsTab) clientsTab.click();
+        // Fica na aba em que estava (não pula para Clientes) e atualiza os
+        // eventos do dia do agendamento salvo, para o cartão mostrar os
+        // dados novos na hora em vez de ficar com os valores antigos.
+        if (savedDate && typeof loadDailyEvents === 'function') {
+            if (typeof markActiveDay === 'function') markActiveDay(savedDate);
+            loadDailyEvents(savedDate);
+        }
     });
 }
 

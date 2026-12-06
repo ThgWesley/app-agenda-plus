@@ -1,8 +1,23 @@
 let currentMonth = new Date().getMonth();
 let currentYear = new Date().getFullYear();
+let selectedDate = null;
 
 const today = new Date();
 const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+selectedDate = todayStr;
+
+// Marca o dia selecionado no calendário (o grid é refeito do zero a cada
+// renderCalendar, então o destaque precisa ser reaplicado).
+function markActiveDay(dateStr) {
+    if (!dateStr) return;
+    const parts = dateStr.split('-').map(Number);
+    if (parts.length !== 3 || parts[0] !== currentYear || parts[1] !== currentMonth + 1) return;
+    const grid = document.getElementById('calendar-days');
+    if (!grid) return;
+    grid.querySelectorAll('.cal-day:not(.empty)').forEach(el => {
+        if (parseInt(el.innerText, 10) === parts[2]) el.classList.add('active');
+    });
+}
 
 function renderCalendar() {
     const grid = document.getElementById('calendar-days');
@@ -48,9 +63,10 @@ function renderCalendar() {
             // Remove ativo anterior
             const currentActive = grid.querySelector('.cal-day.active');
             if(currentActive) currentActive.classList.remove('active');
-            
+
             // Adiciona ativo novo
             dayDiv.classList.add('active');
+            selectedDate = dateStr;
             loadDailyEvents(dateStr);
             
             // Preenche automaticamente a data no formulário do modal para facilitar

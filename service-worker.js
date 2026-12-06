@@ -1,16 +1,16 @@
-const CACHE_NAME = 'agenda-plus-v15';
+const CACHE_NAME = 'agenda-plus-v16';
 const ASSETS = [
     './',
     './index.html',
-    './css/style.css?v=15',
-    './js/app.js?v=15',
-    './js/ui.js?v=15',
-    './js/storage.js?v=15',
-    './js/backup.js?v=15',
-    './js/calendar.js?v=15',
-    './js/finance.js?v=15',
-    './js/report.js?v=15',
-    './js/google-sync.js?v=15',
+    './css/style.css?v=16',
+    './js/app.js?v=16',
+    './js/ui.js?v=16',
+    './js/storage.js?v=16',
+    './js/backup.js?v=16',
+    './js/calendar.js?v=16',
+    './js/finance.js?v=16',
+    './js/report.js?v=16',
+    './js/google-sync.js?v=16',
     './manifest.json',
     './icons/icon-192.png',
     './icons/icon-512.png'
