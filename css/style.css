@@ -484,6 +484,15 @@ nav {
 }
 .btn-mini:active { transform: scale(0.95); }
 .btn-mini-danger { color: var(--red); }
+/* Botão do WhatsApp no cartão do cliente */
+.btn-whatsapp {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #25D366; color: #fff; border: none; border-radius: 999px;
+    padding: 7px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    text-decoration: none; margin-top: 8px;
+    box-shadow: 0 2px 8px rgba(37, 211, 102, 0.35);
+}
+.btn-whatsapp:active { transform: scale(0.96); background: #1eb856; }
 .link-btn {
     background: none; border: none; color: var(--primary); font-size: 13px;
     font-weight: 600; cursor: pointer; padding: 8px 2px 0; text-align: left;

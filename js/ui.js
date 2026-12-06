@@ -722,6 +722,19 @@ if(form) {
 }
 
 // Renderizar lista de Clientes (cadastro de pessoas: nome, telefone e endereço)
+// Monta o link do WhatsApp a partir do telefone cadastrado.
+// Aceita (98) 99999-0001, 98999990001, +55 98 99999-0001 etc. Números sem
+// DDD são tratados como de São Luís (98), onde fica o negócio.
+function whatsappUrl(phone) {
+    if (!phone) return null;
+    let d = String(phone).replace(/\D/g, '');
+    if (!d) return null;
+    if (d.startsWith('55') && (d.length === 12 || d.length === 13)) return 'https://wa.me/' + d;
+    if (d.length === 11 || d.length === 10) return 'https://wa.me/55' + d;
+    if (d.length === 9 || d.length === 8) return 'https://wa.me/5598' + d;
+    return 'https://wa.me/' + d;
+}
+
 function renderClients(filterTerm = "") {
     const list = document.getElementById('clients-list');
     if(!list) return;
@@ -748,6 +761,8 @@ function renderClients(filterTerm = "") {
         const initial = (p.name || '?').trim().charAt(0).toUpperCase();
         const phoneHtml = p.phone ? `<p class="info-line"><span class="info-icon">📱</span> <a href="tel:${p.phone.replace(/[^0-9+]/g, '')}" style="color:inherit; text-decoration:none;">${p.phone}</a></p>` : '';
         const addressHtml = p.address ? `<p class="info-line"><span class="info-icon">📍</span> ${p.address}</p>` : '';
+        const waUrl = whatsappUrl(p.phone);
+        const whatsappHtml = waUrl ? `<a class="btn-whatsapp" href="${waUrl}" target="_blank" rel="noopener" title="Conversar com ${p.name} no WhatsApp"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg> WhatsApp</a>` : '';
         return `
         <div class="client-card" style="animation-delay: ${index * 50}ms">
             <div class="client-photo-wrapper">
@@ -763,6 +778,7 @@ function renderClients(filterTerm = "") {
                 </div>
                 ${phoneHtml}
                 ${addressHtml}
+                ${whatsappHtml}
                 ${(!p.phone && !p.address) ? '<p class="info-line">Sem telefone ou endereço cadastrado.</p>' : ''}
             </div>
         </div>`;
