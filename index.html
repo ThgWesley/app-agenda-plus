@@ -62,36 +62,12 @@
 
             <section id="tab-clients" class="tab-content">
                 <div class="section-header">
-                    <h2>Meus Clientes</h2>
-                    <div class="search-filter-row">
-                        <div class="search-bar" style="flex:1; margin:0;">
-                            <input type="text" placeholder="Buscar cliente..." id="client-search" style="margin-bottom:0;">
-                        </div>
-                        <button class="btn-filter-toggle" id="btn-filter-toggle" onclick="toggleFilterPanel()">
-                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="4" y1="6" x2="20" y2="6"/><line x1="8" y1="12" x2="16" y2="12"/><line x1="11" y1="18" x2="13" y2="18"/></svg>
-                            <span id="filter-badge" class="filter-badge" style="display:none;">●</span>
-                        </button>
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <h2>Meus Clientes</h2>
+                        <button class="btn-add-header ripple" id="btn-add-client" onclick="openClientModal()">+ Novo Cliente</button>
                     </div>
-                    <div id="filter-panel" class="filter-panel" style="display:none;">
-                        <p class="filter-section-label">Status</p>
-                        <div class="filter-chips" id="filter-status-chips">
-                            <button class="filter-chip active" data-group="status" data-value="">Todos</button>
-                            <button class="filter-chip" data-group="status" data-value="pendente">🔴 Pendente</button>
-                            <button class="filter-chip" data-group="status" data-value="credito">🔵 Crédito</button>
-                            <button class="filter-chip" data-group="status" data-value="50">🟠 50% Pago</button>
-                            <button class="filter-chip" data-group="status" data-value="pago">🟢 Pago</button>
-                        </div>
-                        <p class="filter-section-label" style="margin-top:10px;">Serviço / Kit</p>
-                        <div class="filter-chips" id="filter-category-chips">
-                            <button class="filter-chip active" data-group="category" data-value="">Todos</button>
-                            <button class="filter-chip" data-group="category" data-value="Pegue e monte P">P&amp;M P</button>
-                            <button class="filter-chip" data-group="category" data-value="Pegue e monte M">P&amp;M M</button>
-                            <button class="filter-chip" data-group="category" data-value="Pegue e monte G">P&amp;M G</button>
-                            <button class="filter-chip" data-group="category" data-value="Mesa P">Mesa P</button>
-                            <button class="filter-chip" data-group="category" data-value="Mesa M">Mesa M</button>
-                            <button class="filter-chip" data-group="category" data-value="Mesa G">Mesa G</button>
-                            <button class="filter-chip" data-group="category" data-value="Arco">Arco 🎈</button>
-                        </div>
+                    <div class="search-bar" style="margin-top:12px;">
+                        <input type="text" placeholder="Buscar por nome, telefone ou endereço..." id="client-search" style="margin-bottom:0;">
                     </div>
                 </div>
                 <div id="clients-list" class="cards-container"></div>
@@ -385,8 +361,14 @@
 
                         <div class="form-row">
                             <div class="form-group">
-                                <label>Nome do Cliente</label>
-                                <input type="text" id="client-name" required placeholder="Nome completo">
+                                <label>Cliente</label>
+                                <div class="custom-select-trigger" id="select-client-trigger" onclick="openPicker('client')" style="margin: 0;">
+                                    <span id="selected-client-text">Selecionar cliente...</span>
+                                    <i class="arrow-down"></i>
+                                </div>
+                                <input type="hidden" id="client-name" value="">
+                                <input type="hidden" id="client-id" value="">
+                                <button type="button" class="link-btn" onclick="openClientModalFromAgenda()">+ Cadastrar novo cliente</button>
                             </div>
                             <div class="form-group">
                                 <label>Data do Evento</label>
@@ -483,6 +465,35 @@
                         </div>
 
                         <button type="submit" class="btn-primary ripple save-btn">Salvar no Calendário</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Modal de Novo / Editar Cliente -->
+        <div id="modal-client" class="modal">
+            <div class="modal-content glass-card">
+                <div class="modal-header">
+                    <div class="modal-handle"></div>
+                    <h2 id="modal-client-title">Novo Cliente</h2>
+                    <span class="close-modal" id="close-client-modal">&times;</span>
+                </div>
+                <div class="modal-body">
+                    <form id="client-form">
+                        <input type="hidden" id="editing-person-id" value="">
+                        <div class="form-group">
+                            <label>Nome</label>
+                            <input type="text" id="person-name" required placeholder="Nome completo">
+                        </div>
+                        <div class="form-group">
+                            <label>Telefone</label>
+                            <input type="tel" id="person-phone" placeholder="(98) 99999-9999">
+                        </div>
+                        <div class="form-group">
+                            <label>Endereço</label>
+                            <input type="text" id="person-address" placeholder="Rua, número, bairro...">
+                        </div>
+                        <button type="submit" class="btn-primary ripple save-btn">Salvar Cliente</button>
                     </form>
                 </div>
             </div>
