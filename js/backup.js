@@ -78,35 +78,51 @@ function exportBackup() {
 function importBackupFile(input) {
     const file = input.files && input.files[0];
     if (!file) return;
+    if (file.name && !/\.json$/i.test(file.name)) {
+        alert('Escolha o arquivo de backup (.json), não outro arquivo como zip ou foto.');
+        input.value = '';
+        return;
+    }
     const reader = new FileReader();
     reader.onload = function() {
+        let backup;
         try {
-            const backup = JSON.parse(reader.result);
-            const data = backup && backup.data;
-            if (!data || (!Array.isArray(data.clients) && !Array.isArray(data.bookings))) {
-                alert('Esse arquivo não é um backup válido do Agenda Plus.');
-                return;
-            }
-            const nClients = (data.clients || []).length;
-            const nBookings = (data.bookings || []).length;
-            if (!confirm(`Importar o backup com ${nClients} cliente(s) e ${nBookings} agendamento(s)? Os dados atuais deste aparelho serão substituídos.`)) return;
+            backup = JSON.parse(reader.result);
+        } catch (e) {
+            alert('Não consegui ler esse arquivo. Confira se é o arquivo agenda-plus-backup-AAAA-MM-DD.json exportado pelo app.');
+            return;
+        }
+        const data = backup && backup.data;
+        if (!data || (!Array.isArray(data.clients) && !Array.isArray(data.bookings))) {
+            alert('Esse arquivo não é um backup válido do Agenda Plus.');
+            return;
+        }
+        const nClients = (data.clients || []).length;
+        const nBookings = (data.bookings || []).length;
+        if (!confirm(`Importar o backup com ${nClients} cliente(s) e ${nBookings} agendamento(s)? Os dados atuais deste aparelho serão substituídos.`)) return;
 
+        try {
             if (Array.isArray(data.clients)) Storage.set('clients', data.clients);
-            if (Array.isArray(data.bookings)) Storage.set('bookings', data.bookings);
+            if (Array.isArray(data.bookings) && data.bookings.length > 0) Storage.set('bookings', data.bookings);
             if (data.profile) Storage.set('profile', data.profile);
             if (data.settings) Storage.set('settings', data.settings);
-            if (data.saidas) {
-                Object.keys(data.saidas).forEach(k => Storage.set(k, data.saidas[k]));
+            if (data.saidas) Object.keys(data.saidas).forEach(k => Storage.set(k, data.saidas[k]));
+            if (data.preMigration && Array.isArray(data.preMigration) && data.preMigration.length > 0 && !Storage.get('backup_antes_da_migracao_v1')) {
+                Storage.set('backup_antes_da_migracao_v1', data.preMigration);
             }
-            if (data.preMigration) Storage.set('backup_antes_da_migracao_v1', data.preMigration);
-            // Se o backup for do formato antigo (agendamentos em 'clients'),
-            // a migração converte para o formato novo.
-            Storage.migrateIfNeeded();
-            alert('Backup importado. O app vai recarregar.');
-            location.reload();
         } catch (e) {
-            alert('Não consegui ler esse arquivo de backup.');
+            alert('Não consegui gravar o backup neste aparelho (pode ser falta de espaço). Nada foi apagado; os dados atuais continuam no app.');
+            return;
         }
+
+        if (typeof Storage.migrateIfNeeded === 'function') {
+            try { Storage.migrateIfNeeded(); } catch (e) {}
+        }
+        alert('Backup importado. O app vai recarregar.');
+        location.reload();
+    };
+    reader.onerror = function() {
+        alert('Não consegui ler esse arquivo. Tente exportar o backup novamente.');
     };
     reader.readAsText(file);
     input.value = '';
